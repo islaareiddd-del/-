@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام مؤسسة السواري للمياه</title>
+    
+    <!-- خصائص التثبيت على أندرويد (PWA) -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/3105/3105807.png">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Tajawal', sans-serif; background-color: #f8fafc; -webkit-tap-highlight-color: transparent; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .active-nav { background-color: #1e3a8a; color: white; shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        
+        /* تحسينات اللمس للهاتف */
+        button:active { transform: scale(0.95); }
+        input { font-size: 16px !important; } /* تمنع الزووم التلقائي في آيفون وأندرويد عند الكتابة */
+
+        @media print { 
+            .no-print { display: none !important; } 
+            .print-only { display: block !important; }
+            body { background-color: white; p: 0; }
+            .print-card { border: 1px solid #eee; box-shadow: none; width: 100%; margin: 0; }
+        }
+
+        .btn-print {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6 pb-24">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- الهيدر -->
+        <header class="bg-blue-900 rounded-[2.5rem] p-6 md:p-8 text-white mb-6 shadow-2xl no-print relative overflow-hidden">
+            <div class="relative z-10 flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-right">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black italic">مؤسسة أبو هاشم السواري</h1>
+                    <p class="text-blue-300 text-sm font-bold mt-1">لخدمات المياه | السعر: 800 ريال / م³</p>
+                    <p class="text-[10px] md:text-xs text-yellow-400 mt-2 font-bold bg-white/10 py-1 px-4 rounded-full inline-block">
+                        رقم التواصل المعتمد: 780006254
+                    </p>
+                </div>
+                <div class="flex gap-4">
+                    <div class="bg-white/10 p-3 md:p-4 rounded-3xl text-center min-w-[110px]">
+                        <p class="text-[9px] text-blue-200 mb-1">إجمالي الترجّي</p>
+                        <p id="stat_total_debt" class="font-black text-lg md:text-xl text-red-400">0</p>
+                    </div>
+                    <div class="bg-white/10 p-3 md:p-4 rounded-3xl text-center min-w-[110px]">
+                        <p class="text-[9px] text-blue-200 mb-1">إجمالي المحصل</p>
+                        <p id="stat_total_income" class="font-black text-lg md:text-xl text-green-400">0</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- التنقل - محسن للجوال -->
+        <nav class="grid grid-cols-4 gap-2 mb-6 no-print overflow-x-auto">
+            <button onclick="showTab('tab_numbering')" id="nav_tab_numbering" class="bg-white p-3 rounded-2xl shadow-sm flex flex-col items-center gap-1 active-nav transition-all">
+                <i data-lucide="map-pin" class="w-5 h-5"></i>
+                <span class="font-black text-[9px] whitespace-nowrap">المناطق</span>
+            </button>
+            <button onclick="showTab('tab_collection')" id="nav_tab_collection" class="bg-white p-3 rounded-2xl shadow-sm flex flex-col items-center gap-1 transition-all">
+                <i data-lucide="receipt" class="w-5 h-5"></i>
+                <span class="font-black text-[9px] whitespace-nowrap">التحصيل</span>
+            </button>
+            <button onclick="showTab('tab_tarji')" id="nav_tab_tarji" class="bg-white p-3 rounded-2xl shadow-sm flex flex-col items-center gap-1 transition-all">
+                <i data-lucide="clock-alert" class="w-5 h-5"></i>
+                <span class="font-black text-[9px] whitespace-nowrap">الترجّي</span>
+            </button>
+            <button onclick="showTab('tab_registry')" id="nav_tab_registry" class="bg-white p-3 rounded-2xl shadow-sm flex flex-col items-center gap-1 transition-all">
+                <i data-lucide="users-round" class="w-5 h-5"></i>
+                <span class="font-black text-[9px] whitespace-nowrap">السجل</span>
+            </button>
+        </nav>
+
+        <main class="bg-white rounded-[2rem] md:rounded-[2.5rem] shadow-xl p-5 md:p-8 min-h-[400px]">
+            
+            <!-- المناطق -->
+            <div id="tab_numbering" class="tab-content active">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-black">إدارة المناطق</h2>
+                    <button onclick="openModal('modal_area')" class="bg-blue-900 text-white px-4 py-2 rounded-xl text-[10px] font-black">+ إضافة منطقة</button>
+                </div>
+                <div id="areas_grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- التحصيل -->
+            <div id="tab_collection" class="tab-content">
+                <div class="max-w-md mx-auto">
+                    <div class="bg-slate-50 p-4 md:p-6 rounded-3xl mb-6 border-2 border-dashed border-blue-100">
+                        <input type="text" id="input_search_collect" oninput="searchForCollect(this.value)" placeholder="ابحث بالاسم، رقم الاتفاقية، أو الهاتف..." class="w-full p-4 rounded-2xl border-none shadow-sm font-bold text-center outline-none">
+                        <div id="collect_suggestions" class="mt-2 bg-white rounded-xl shadow-lg hidden max-h-64 overflow-y-auto z-50"></div>
+                    </div>
+
+                    <div id="panel_collect_form" class="hidden space-y-4">
+                        <div class="bg-blue-900 text-white p-6 rounded-3xl shadow-lg">
+                            <h4 id="calc_name" class="font-black text-lg"></h4>
+                            <p id="calc_info" class="text-[10px] text-blue-300"></p>
+                            <div class="mt-4 flex justify-between items-center border-t border-blue-800 pt-4">
+                                <span class="text-xs">القراءة السابقة:</span>
+                                <span id="calc_last_read" class="font-black text-xl"></span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] font-black text-gray-400 block mb-1 mr-2 uppercase">القراءة الحالية</label>
+                            <input type="number" id="inp_reading" step="0.01" oninput="calculateInvoice()" class="w-full p-4 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 font-black text-center text-3xl outline-none transition-all" placeholder="0.00">
+                        </div>
+
+                        <div class="bg-blue-50 p-4 rounded-2xl space-y-2 font-bold text-xs">
+                            <div class="flex justify-between"><span>الاستهلاك (م³):</span> <span id="out_units" class="text-blue-900 font-black">0</span></div>
+                            <div class="flex justify-between"><span>القيمة الحالية:</span> <span id="out_cons_cost">0 ريال</span></div>
+                            <div class="flex justify-between"><span>ترجّي سابق:</span> <span id="out_old_debt" class="text-red-500">0 ريال</span></div>
+                            <div class="flex justify-between text-lg font-black pt-2 border-t border-white"><span>المطلوب:</span> <span id="out_total_all" class="text-blue-900">0 ريال</span></div>
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] font-black text-green-600 block mb-1 mr-2 uppercase">المبلغ المدفوع</label>
+                            <input type="number" id="inp_paid" class="w-full p-4 bg-green-50 border-2 border-green-200 rounded-2xl font-black text-3xl text-center outline-none" placeholder="0">
+                        </div>
+
+                        <button onclick="saveInvoice()" class="w-full bg-blue-900 text-white py-4 rounded-2xl font-black text-lg shadow-xl active:bg-blue-800 transition-all">حفظ الفاتورة</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- الترجّي -->
+            <div id="tab_tarji" class="tab-content">
+                <h2 class="text-lg font-black text-red-600 mb-6 flex items-center gap-2"><i data-lucide="alert-circle"></i> كشف الترجّي</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead class="bg-red-50 text-red-800 text-[9px] font-black">
+                            <tr><th class="p-3">المشترك</th><th class="p-3 text-center">المبلغ</th><th class="p-3 text-center">إجراء</th></tr>
+                        </thead>
+                        <tbody id="tarji_table_body" class="text-xs font-bold"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- السجل العام -->
+            <div id="tab_registry" class="tab-content">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                    <h2 class="text-lg font-black">سجل المشتركين</h2>
+                    <input type="text" oninput="filterRegistry(this.value)" placeholder="بحث سريع..." class="p-3 border-2 border-slate-100 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-900 w-full md:w-64 font-bold">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-[10px] md:text-xs">
+                        <thead class="bg-gray-50 text-gray-500 font-black">
+                            <tr><th class="p-3">الاسم</th><th class="p-3 text-center">قراءة</th><th class="p-3 text-center">ترجّي</th><th class="p-3 text-center">العمليات</th></tr>
+                        </thead>
+                        <tbody id="registry_table_body" class="font-bold"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- كشف حساب طباعة -->
+            <div id="tab_statement" class="tab-content">
+                <div class="no-print mb-4 flex justify-between items-center">
+                    <button onclick="showTab('tab_registry')" class="text-gray-400 text-[10px] font-bold underline flex items-center gap-1"><i data-lucide="arrow-right" class="w-3 h-3"></i> عودة</button>
+                    <button onclick="window.print()" class="bg-blue-900 text-white px-4 py-2 rounded-xl text-[10px] font-black shadow-lg">طباعة الكشف</button>
+                </div>
+                
+                <div class="p-4 md:p-8 border-2 rounded-[2rem] bg-white print-card" id="print_area">
+                    <div class="text-center mb-6 border-b-2 border-blue-900 pb-4">
+                        <h3 class="font-black text-xl text-blue-900">مؤسسة أبو هاشم السواري للمياه</h3>
+                    </div>
+                    <div id="statement_header" class="grid grid-cols-2 gap-2 text-[10px] mb-6 bg-slate-50 p-4 rounded-xl"></div>
+                    <table class="w-full text-right text-[9px] border-collapse">
+                        <thead>
+                            <tr class="bg-blue-900 text-white">
+                                <th class="p-2">التاريخ</th>
+                                <th class="p-2">قراءة</th>
+                                <th class="p-2 text-center">م³</th>
+                                <th class="p-2 text-center">مطلوب</th>
+                                <th class="p-2 text-center">مدفوع</th>
+                                <th class="p-2 text-center">مرجأ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="statement_table_body" class="divide-y divide-slate-100 border-x border-b"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="modal_area" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[100] flex items-center justify-center p-4 no-print">
+        <div class="bg-white p-6 rounded-3xl w-full max-w-xs shadow-2xl">
+            <h3 class="font-black mb-4 text-blue-900">إضافة منطقة جديدة</h3>
+            <input type="text" id="area_name" placeholder="اسم المنطقة" class="w-full p-3 bg-gray-50 rounded-xl mb-3 text-center font-bold outline-none border-2 focus:border-blue-900 transition-all">
+            <input type="text" id="area_code" placeholder="الرمز (مثلاً A)" class="w-full p-3 bg-gray-50 rounded-xl mb-4 text-center font-black outline-none border-2 focus:border-blue-900">
+            <div class="flex gap-2">
+                <button onclick="saveArea()" class="flex-1 bg-blue-900 text-white py-3 rounded-xl font-black">حفظ</button>
+                <button onclick="closeModal('modal_area')" class="flex-1 bg-gray-100 py-3 rounded-xl font-bold">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal_sub" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[100] flex items-center justify-center p-4 no-print">
+        <div class="bg-white p-6 md:p-8 rounded-[2rem] w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-2xl border-t-8 border-blue-900">
+            <h3 class="font-black text-lg text-blue-900 mb-6 text-center">تسجيل مشترك جديد</h3>
+            <form id="form_sub" class="space-y-4">
+                <input type="hidden" id="m_area_id">
+                <input type="text" id="m_agreement" placeholder="رقم الاتفاقية" required class="w-full p-4 bg-slate-50 rounded-xl font-black text-center outline-none border-2 border-transparent focus:border-blue-900">
+                <input type="text" id="m_name" placeholder="اسم المشترك" required class="w-full p-4 bg-slate-50 rounded-xl font-bold outline-none border-2 border-transparent focus:border-blue-900">
+                <input type="tel" id="m_phone" placeholder="رقم الهاتف" required class="w-full p-4 bg-slate-50 rounded-xl font-black text-center outline-none" dir="ltr">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="m_read" placeholder="قراءة 0.0" step="0.1" class="p-4 bg-blue-50 rounded-xl font-black text-center outline-none">
+                    <input type="number" id="m_debt" placeholder="ترجي 0" class="p-4 bg-red-50 rounded-xl font-black text-center outline-none">
+                </div>
+                <div class="pt-4 space-y-2">
+                    <button type="submit" class="w-full bg-blue-900 text-white py-4 rounded-xl font-black">إتمام التسجيل</button>
+                    <button type="button" onclick="closeModal('modal_sub')" class="w-full py-2 text-xs font-bold text-gray-400">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal_share" class="fixed inset-0 bg-black/95 hidden z-[500] flex items-center justify-center p-4 text-center no-print">
+        <div class="bg-white p-8 rounded-[2.5rem] w-full max-w-sm shadow-2xl relative">
+            <div class="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+            </div>
+            <h3 class="text-xl font-black mb-6">تم حفظ الفاتورة بنجاح</h3>
+            <div class="space-y-3">
+                <button onclick="shareInvoice('whatsapp')" class="w-full bg-green-500 text-white p-4 rounded-2xl font-black flex items-center justify-center gap-2">
+                    <i data-lucide="message-circle" class="w-5 h-5"></i> واتساب
+                </button>
+                <button onclick="printCurrentInvoice()" class="w-full bg-slate-900 text-white p-4 rounded-2xl font-black flex items-center justify-center gap-2">
+                    <i data-lucide="printer" class="w-5 h-5"></i> طباعة فورية
+                </button>
+                <button onclick="closeModal('modal_share')" class="w-full py-3 font-bold text-gray-400 text-xs">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- فاتورة الطباعة المختصرة -->
+    <div id="single_invoice_print" class="print-only p-4 text-[12px] leading-relaxed hidden">
+        <div class="text-center border-b-2 pb-2 mb-2">
+            <h2 class="font-black text-lg">مؤسسة أبو هاشم السواري للمياه</h2>
+            <p>فاتورة رقم: <span id="p_inv_id"></span></p>
+        </div>
+        <div class="space-y-1 mb-4">
+            <div class="flex justify-between"><span>المشترك:</span> <b id="p_inv_name"></b></div>
+            <div class="flex justify-between"><span>التاريخ:</span> <span id="p_inv_date"></span></div>
+        </div>
+        <table class="w-full border-y-2 py-2 mb-2">
+            <tr><td>القراءة السابقة:</td> <td class="text-left" id="p_inv_old"></td></tr>
+            <tr><td>القراءة الحالية:</td> <td class="text-left" id="p_inv_new"></td></tr>
+            <tr class="font-black"><td>الاستهلاك:</td> <td class="text-left" id="p_inv_units"></td></tr>
+            <tr class="text-lg border-t-2"><td>الإجمالي:</td> <td class="text-left font-black" id="p_inv_total"></td></tr>
+            <tr class="text-green-700"><td>المدفوع:</td> <td class="text-left font-black" id="p_inv_paid"></td></tr>
+            <tr class="text-red-700"><td>المتبقي:</td> <td class="text-left font-black" id="p_inv_rem"></td></tr>
+        </table>
+    </div>
+
+    <script>
+        const PRICE_PER_UNIT = 800;
+        const SAWARI_PHONE = "780006254";
+        
+        let areas = JSON.parse(localStorage.getItem('sw_areas_v3')) || [];
+        let subs = JSON.parse(localStorage.getItem('sw_subs_v3')) || [];
+        let currentSub = null;
+        let lastActionData = null;
+
+        window.onload = () => { 
+            renderAreas(); 
+            updateStats(); 
+            lucide.createIcons();
+            document.getElementById('print_timestamp').innerText = new Date().toLocaleString('ar-YE');
+        };
+
+        function showTab(t) {
+            document.querySelectorAll('.tab-content').forEach(x => x.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(x => x.classList.remove('active-nav'));
+            document.getElementById(t).classList.add('active');
+            if(document.getElementById('nav_'+t)) document.getElementById('nav_'+t).classList.add('active-nav');
+            
+            if(t==='tab_numbering') renderAreas();
+            if(t==='tab_tarji') renderTarji();
+            if(t==='tab_registry') renderRegistry();
+            lucide.createIcons();
+        }
+
+        function renderAreas() {
+            const g = document.getElementById('areas_grid');
+            g.innerHTML = areas.map(a => `
+                <div class="bg-white border-2 border-slate-50 p-5 rounded-[2rem] shadow-sm active:shadow-lg transition-all">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="bg-blue-900 text-white px-3 py-0.5 rounded-full text-[9px] font-black">${a.code}</span>
+                        <button onclick="deleteArea('${a.id}')" class="text-red-100 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                    <h4 class="font-black text-lg text-slate-800">${a.name}</h4>
+                    <p class="text-[9px] text-gray-400 mb-4 font-bold italic">عدد المشتركين: ${subs.filter(s=>s.areaId===a.id).length}</p>
+                    <button onclick="openSubModal('${a.id}','${a.name}')" class="w-full py-3 bg-blue-50 text-blue-900 rounded-xl font-black text-[10px] active:bg-blue-900 active:text-white transition-all">إضافة مشترك</button>
+                </div>`).join('') || `<div class="col-span-full py-10 text-center text-gray-300 italic text-sm">أضف أول منطقة للبدء</div>`;
+            lucide.createIcons();
+        }
+
+        function saveArea() {
+            const n = document.getElementById('area_name').value.trim();
+            const c = document.getElementById('area_code').value.trim();
+            if(!n || !c) return;
+            areas.push({id:'a'+Date.now(), name:n, code:c});
+            localStorage.setItem('sw_areas_v3', JSON.stringify(areas));
+            closeModal('modal_area'); renderAreas();
+        }
+
+        function openSubModal(id, n) {
+            document.getElementById('m_area_id').value = id;
+            openModal('modal_sub');
+        }
+
+        document.getElementById('form_sub').onsubmit = (e) => {
+            e.preventDefault();
+            subs.push({
+                id:'s'+Date.now(),
+                areaId: document.getElementById('m_area_id').value,
+                agreementId: document.getElementById('m_agreement').value,
+                name: document.getElementById('m_name').value,
+                phone: document.getElementById('m_phone').value,
+                lastReading: parseFloat(document.getElementById('m_read').value) || 0,
+                debt: parseFloat(document.getElementById('m_debt').value) || 0,
+                history: []
+            });
+            localStorage.setItem('sw_subs_v3', JSON.stringify(subs));
+            e.target.reset(); closeModal('modal_sub'); renderAreas(); updateStats();
+        };
+
+        function searchForCollect(q) {
+            const div = document.getElementById('collect_suggestions');
+            if(!q) { div.classList.add('hidden'); return; }
+            q = q.toLowerCase();
+            const res = subs.filter(s => s.name.toLowerCase().includes(q) || s.agreementId.includes(q) || s.phone.includes(q)).slice(0,8);
+            div.innerHTML = res.map(s => `
+                <div onclick="selectSub('${s.id}')" class="p-4 border-b font-bold active:bg-blue-50 text-right flex justify-between items-center text-xs">
+                    <div>
+                        <span class="block">${s.name}</span>
+                        <span class="text-[8px] text-gray-400">اتفاقية: ${s.agreementId} | جوال: ${s.phone}</span>
+                    </div>
+                </div>`).join('');
+            div.classList.toggle('hidden', res.length === 0);
+        }
+
+        function selectSub(id) {
+            currentSub = subs.find(s=>s.id===id);
+            document.getElementById('collect_suggestions').classList.add('hidden');
+            document.getElementById('input_search_collect').value = currentSub.name;
+            document.getElementById('calc_name').innerText = currentSub.name;
+            document.getElementById('calc_info').innerText = 'اتفاقية: ' + currentSub.agreementId + ' | هاتف: ' + currentSub.phone;
+            document.getElementById('calc_last_read').innerText = currentSub.lastReading + ' م³';
+            document.getElementById('panel_collect_form').classList.remove('hidden');
+            calculateInvoice();
+        }
+
+        function calculateInvoice() {
+            if(!currentSub) return;
+            const r = parseFloat(document.getElementById('inp_reading').value) || 0;
+            const units = Math.max(0, r - currentSub.lastReading);
+            const cost = units * PRICE_PER_UNIT;
+            const total = cost + currentSub.debt;
+            document.getElementById('out_units').innerText = units.toFixed(2);
+            document.getElementById('out_cons_cost').innerText = cost.toLocaleString() + ' ريال';
+            document.getElementById('out_old_debt').innerText = currentSub.debt.toLocaleString() + ' ريال';
+            document.getElementById('out_total_all').innerText = total.toLocaleString() + ' ريال';
+        }
+
+        function saveInvoice() {
+            const r = parseFloat(document.getElementById('inp_reading').value);
+            const paid = parseFloat(document.getElementById('inp_paid').value) || 0;
+            if(isNaN(r) || r < currentSub.lastReading) return alert('خطأ في القراءة!');
+
+            const units = r - currentSub.lastReading;
+            const cost = units * PRICE_PER_UNIT;
+            const total = cost + currentSub.debt;
+            const remaining = total - paid;
+
+            const rec = { 
+                id: 'F-' + Date.now().toString().slice(-4),
+                date: new Date().toLocaleDateString('ar-YE'), 
+                reading: r, units, cost, total, paid, remaining 
+            };
+            
+            lastActionData = { sub: {...currentSub}, record: rec };
+            currentSub.history.push(rec);
+            currentSub.lastReading = r; 
+            currentSub.debt = remaining;
+
+            localStorage.setItem('sw_subs_v3', JSON.stringify(subs));
+            updateStats();
+            document.getElementById('panel_collect_form').classList.add('hidden');
+            document.getElementById('inp_reading').value = '';
+            document.getElementById('inp_paid').value = '';
+            openModal('modal_share');
+            lucide.createIcons();
+        }
+
+        function printCurrentInvoice() {
+            if(!lastActionData) return;
+            const {sub, record} = lastActionData;
+            document.getElementById('p_inv_id').innerText = record.id;
+            document.getElementById('p_inv_name').innerText = sub.name;
+            document.getElementById('p_inv_date').innerText = record.date;
+            document.getElementById('p_inv_old').innerText = (sub.lastReading - record.units).toFixed(1);
+            document.getElementById('p_inv_new').innerText = record.reading.toFixed(1);
+            document.getElementById('p_inv_units').innerText = record.units.toFixed(1);
+            document.getElementById('p_inv_total').innerText = record.total.toLocaleString();
+            document.getElementById('p_inv_paid').innerText = record.paid.toLocaleString();
+            document.getElementById('p_inv_rem').innerText = record.remaining.toLocaleString();
+            window.print();
+            closeModal('modal_share');
+        }
+
+        function shareInvoice(m) {
+            if(!lastActionData) return;
+            const {sub, record} = lastActionData;
+            const msg = `مؤسسة السواري\nالمشترك: ${sub.name}\nقراءة: ${record.reading}\nاستهلاك: ${record.units.toFixed(1)}\nمدفوع: ${record.paid}\nمتبقي: ${record.remaining}`;
+            let p = sub.phone.trim();
+            if(p.startsWith('7') && p.length===9) p = '967'+p;
+            if(m==='whatsapp') window.open(`https://wa.me/${p}?text=${encodeURIComponent(msg)}`, '_blank');
+            closeModal('modal_share');
+        }
+
+        function renderTarji() {
+            const b = document.getElementById('tarji_table_body');
+            const list = subs.filter(s=>s.debt>0).sort((a,b)=>b.debt-a.debt);
+            b.innerHTML = list.map(s => `
+                <tr class="border-b active:bg-red-50">
+                    <td class="p-3">
+                        <div class="font-black text-slate-800">${s.name}</div>
+                        <div class="text-[8px] text-gray-400">اتفاقية: ${s.agreementId}</div>
+                    </td>
+                    <td class="p-3 text-center text-red-600 font-black">${s.debt.toLocaleString()}</td>
+                    <td class="p-3 text-center"><button onclick="selectSub('${s.id}'); showTab('tab_collection')" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-[9px] font-black italic">تحصيل</button></td>
+                </tr>`).join('') || `<tr><td colspan="3" class="p-10 text-center text-gray-300 italic">لا يوجد ترجّي</td></tr>`;
+        }
+
+        function renderRegistry() {
+            const b = document.getElementById('registry_table_body');
+            b.innerHTML = subs.map(s => `
+                <tr class="border-b active:bg-slate-50">
+                    <td class="p-3">
+                        <div class="font-bold">${s.name}</div>
+                        <div class="text-[8px] text-gray-400">${s.agreementId}</div>
+                    </td>
+                    <td class="p-3 text-center font-bold">${s.lastReading}</td>
+                    <td class="p-3 text-center text-red-600 font-black">${s.debt.toLocaleString()}</td>
+                    <td class="p-3 text-center flex justify-center gap-2">
+                        <button onclick="viewStatement('${s.id}')" class="text-blue-600"><i data-lucide="file-text" class="w-4 h-4"></i></button>
+                        <button onclick="deleteSub('${s.id}')" class="text-red-200"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>`).join('');
+            lucide.createIcons();
+        }
+
+        function viewStatement(id) {
+            const s = subs.find(x=>x.id===id);
+            showTab('tab_statement');
+            document.getElementById('statement_header').innerHTML = `
+                <div><span class="text-gray-400 ml-1">المشترك:</span> <b>${s.name}</b></div>
+                <div><span class="text-gray-400 ml-1">رقم:</span> <b>${s.agreementId}</b></div>
+                <div><span class="text-gray-400 ml-1">ترجّي:</span> <b class="text-red-600">${s.debt.toLocaleString()}</b></div>
+            `;
+            document.getElementById('statement_table_body').innerHTML = s.history.map(h => `
+                <tr class="text-center">
+                    <td class="p-2 text-[8px]">${h.date}</td>
+                    <td class="p-2">${h.reading}</td>
+                    <td class="p-2 font-black">${h.units.toFixed(1)}</td>
+                    <td class="p-2">${h.total.toLocaleString()}</td>
+                    <td class="p-2 text-green-600 font-black">${h.paid.toLocaleString()}</td>
+                    <td class="p-2 text-red-600 font-black">${h.remaining.toLocaleString()}</td>
+                </tr>`).join('');
+        }
+
+        function updateStats() {
+            const d = subs.reduce((a,c)=>a+c.debt,0);
+            const i = subs.reduce((a,c)=>a+c.history.reduce((x,y)=>x+y.paid,0),0);
+            document.getElementById('stat_total_debt').innerText = d.toLocaleString();
+            document.getElementById('stat_total_income').innerText = i.toLocaleString();
+        }
+
+        function filterRegistry(q) {
+            q = q.toLowerCase();
+            const rows = document.querySelectorAll('#registry_table_body tr');
+            rows.forEach(r => { r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none'; });
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function deleteArea(id) { if(confirm('حذف المنطقة؟')) { areas=areas.filter(a=>a.id!==id); localStorage.setItem('sw_areas_v3', JSON.stringify(areas)); renderAreas(); } }
+        function deleteSub(id) { if(confirm('حذف المشترك؟')) { subs=subs.filter(s=>s.id!==id); localStorage.setItem('sw_subs_v3', JSON.stringify(subs)); renderRegistry(); updateStats(); } }
+    </script>
+</body>
+</html>
